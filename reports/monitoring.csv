@@ -1,2 +1,2 @@
 target_date,model_run_id,mae,persistence_mae,skill_vs_persistence,coverage_80,n
-2026-12-19,0e79cd21,1.94,6.92,0.72,0.722,396
+2026-12-19,0e79cd21,1.96,6.79,0.711,0.722,418
