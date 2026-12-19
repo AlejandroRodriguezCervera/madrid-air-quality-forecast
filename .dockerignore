@@ -1,0 +1,9 @@
+.git
+.venv
+data
+mlruns
+models/archive
+models/candidate
+reports
+docs
+tests

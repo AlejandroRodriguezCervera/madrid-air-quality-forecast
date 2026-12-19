@@ -1,0 +1,38 @@
+{
+  "run_id": "0e79cd21064f442791b60a047cc19da6",
+  "trained_at": "2026-12-19T18:44:12+00:00",
+  "data_until": "2026-12-19",
+  "test_start": "2026-01-01",
+  "metrics": {
+    "model_mae": 6.982544622981575,
+    "model_rmse": 10.561546631670009,
+    "model_bias": 1.1757281853589758,
+    "model_r2": 0.6907687872420052,
+    "model_n": 190793,
+    "persistence_24h_mae": 10.902179718017578,
+    "skill_vs_persistence_24h": 0.3595276537735097,
+    "seasonal_naive_7d_mae": 13.694287300109863,
+    "skill_vs_seasonal_naive_7d": 0.4901125944009107,
+    "mean_same_hour_7d_mae": 10.585535049438477,
+    "skill_vs_mean_same_hour_7d": 0.3403692311847787,
+    "coverage_80": 0.7278044791999706,
+    "mean_width_80": 19.682948106210464,
+    "exceed_observed": 0,
+    "exceed_predicted": 0,
+    "exceed_hits": 0
+  },
+  "best_iterations": {
+    "pred": 148,
+    "q10": 74,
+    "q90": 854
+  },
+  "promoted": true,
+  "gate_report": {
+    "skill_vs_best_baseline": 0.3403692311847787,
+    "checks": {
+      "beats_best_baseline": true,
+      "interval_coverage_ok": true
+    },
+    "passed": true
+  }
+}

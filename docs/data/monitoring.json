@@ -1,0 +1,19 @@
+{
+ "days_scored": 1,
+ "recent_mae": 1.94,
+ "recent_persistence_mae": 6.92,
+ "recent_coverage_80": 0.722,
+ "recent_skill_vs_persistence": 0.72,
+ "alert": false,
+ "daily": [
+  {
+   "target_date": "2026-12-19",
+   "model_run_id": "0e79cd21",
+   "mae": 1.94,
+   "persistence_mae": 6.92,
+   "skill_vs_persistence": 0.72,
+   "coverage_80": 0.722,
+   "n": 396
+  }
+ ]
+}

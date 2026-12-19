@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Madrid NO₂ day-ahead forecast</title>
+<style>
+  :root {
+    color-scheme: light;
+    --surface: #ffffff; --page: #f7f7f5; --text: #191919; --text2: #666666; --grid: #e6e6e6;
+    --series-1: #257de0; --band: rgba(37,125,224,.16); --obs: #191919; --warn: #c2410c;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --surface: #1f1f1f; --page: #191919; --text: #efefef; --text2: #9c9c9c; --grid: #333;
+      --series-1: #338ced; --band: rgba(51,140,237,.22); --obs: #efefef; --warn: #fb923c;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+         background: var(--page); color: var(--text); }
+  main { max-width: 980px; margin: 0 auto; padding: 32px 20px 48px; }
+  h1 { font-size: 26px; margin: 0 0 4px; }
+  .sub { color: var(--text2); margin: 0 0 24px; }
+  .card { background: var(--surface); border-radius: 12px; padding: 20px; margin-bottom: 16px;
+          box-shadow: 0 1px 2px rgba(0,0,0,.06); }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+  .tile .k { color: var(--text2); font-size: 13px; }
+  .tile .v { font-size: 26px; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .tile .n { color: var(--text2); font-size: 12px; }
+  select { font: inherit; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--grid);
+           background: var(--surface); color: var(--text); }
+  svg { width: 100%; height: auto; display: block; }
+  .axis text { fill: var(--text2); font-size: 11px; }
+  .axis line, .gridline { stroke: var(--grid); }
+  .legend { display: flex; gap: 16px; color: var(--text2); font-size: 13px; margin-top: 8px; }
+  .sw { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle;
+        margin-right: 6px; }
+  #tip { position: fixed; pointer-events: none; background: var(--surface); color: var(--text);
+         border: 1px solid var(--grid); border-radius: 8px; padding: 8px 10px; font-size: 13px;
+         box-shadow: 0 4px 14px rgba(0,0,0,.12); display: none; font-variant-numeric: tabular-nums; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 13px; }
+  th, td { text-align: right; padding: 4px 8px; border-bottom: 1px solid var(--grid); }
+  th:first-child, td:first-child { text-align: left; }
+  details summary { cursor: pointer; color: var(--text2); }
+  a { color: var(--series-1); }
+  .foot { color: var(--text2); font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Madrid NO₂ forecast for tomorrow</h1>
+  <p class="sub" id="sub">Loading…</p>
+
+  <div class="card">
+    <div class="row" style="justify-content:space-between">
+      <label>Station <select id="station"></select></label>
+      <span class="foot" id="peak"></span>
+    </div>
+    <svg id="chart" viewBox="0 0 900 320" role="img" aria-label="Hourly NO2 forecast"></svg>
+    <div class="legend">
+      <span><span class="sw" style="background:var(--series-1)"></span>Forecast</span>
+      <span><span class="sw" style="background:var(--band);height:10px"></span>80% interval</span>
+    </div>
+    <details style="margin-top:12px"><summary>Table view</summary><table id="table"></table></details>
+  </div>
+
+  <div class="card">
+    <h2 style="font-size:17px;margin:0 0 12px">Live performance (last 14 scored days)</h2>
+    <div class="tiles" id="tiles"></div>
+    <p class="foot" id="monnote"></p>
+  </div>
+
+  <p class="foot">
+    Hourly NO₂ (µg/m³) for each station of Madrid's air-quality network, issued every night with
+    data up to 23:00. LightGBM on open data from the
+    <a href="https://datos.madrid.es">Madrid open-data portal</a> and
+    <a href="https://open-meteo.com">Open-Meteo</a>. Experimental, not an official forecast.
+    <a href="https://github.com/AlejandroRodriguezCervera/madrid-air-quality-forecast">Source code</a>.
+  </p>
+</main>
+<div id="tip"></div>
+<script>
+const $ = (id) => document.getElementById(id);
+const fmt = (x) => (x == null ? "–" : x.toFixed(0));
+let FC = null;
+
+async function load() {
+  FC = await (await fetch("data/latest.json", { cache: "no-store" })).json();
+  $("sub").textContent =
+    `Forecast for ${FC.target_date}, issued ${FC.issued_at.slice(0, 16).replace("T", " ")} UTC · model ${FC.model_run_id.slice(0, 8)}`;
+  const sel = $("station");
+  for (const s of FC.stations) {
+    const o = document.createElement("option");
+    o.value = s.station; o.textContent = `${s.name} (${s.station})`;
+    sel.appendChild(o);
+  }
+  sel.value = FC.stations.some((s) => s.station === 8) ? 8 : FC.stations[0].station;
+  sel.addEventListener("change", draw);
+  draw();
+  try { monitoring(await (await fetch("data/monitoring.json", { cache: "no-store" })).json()); }
+  catch { $("monnote").textContent = "No scored forecasts yet."; }
+}
+
+function draw() {
+  const st = FC.stations.find((s) => s.station === +$("station").value);
+  const H = st.hours, W = 900, Ht = 320, m = { l: 44, r: 16, t: 16, b: 30 };
+  const ymax = Math.max(40, ...H.map((h) => h.high)) * 1.1;
+  const x = (i) => m.l + (i / 23) * (W - m.l - m.r);
+  const y = (v) => Ht - m.b - (v / ymax) * (Ht - m.t - m.b);
+  const svg = $("chart");
+  const ticks = niceTicks(ymax);
+  let s = "";
+  for (const t of ticks) s += `<line class="gridline" x1="${m.l}" x2="${W - m.r}" y1="${y(t)}" y2="${y(t)}"/>` +
+    `<g class="axis"><text x="${m.l - 8}" y="${y(t) + 4}" text-anchor="end">${t}</text></g>`;
+  for (let i = 0; i < 24; i += 3) s += `<g class="axis"><text x="${x(i)}" y="${Ht - 8}" text-anchor="middle">${String(i).padStart(2, "0")}:00</text></g>`;
+  const band = H.map((h, i) => `${x(i)},${y(h.high)}`).join(" ") + " " +
+    H.map((h, i) => `${x(23 - i)},${y(H[23 - i].low)}`).join(" ");
+  s += `<polygon points="${band}" fill="var(--band)"/>`;
+  s += `<polyline points="${H.map((h, i) => `${x(i)},${y(h.no2)}`).join(" ")}" fill="none" stroke="var(--series-1)" stroke-width="2" stroke-linejoin="round"/>`;
+  s += `<line id="cross" y1="${m.t}" y2="${Ht - m.b}" stroke="var(--text2)" stroke-dasharray="3 3" visibility="hidden"/>`;
+  s += `<circle id="dot" r="4.5" fill="var(--series-1)" stroke="var(--surface)" stroke-width="2" visibility="hidden"/>`;
+  s += `<rect x="${m.l}" y="${m.t}" width="${W - m.l - m.r}" height="${Ht - m.t - m.b}" fill="transparent" id="hit"/>`;
+  svg.innerHTML = s;
+  const peak = H.reduce((a, b) => (b.no2 > a.no2 ? b : a));
+  $("peak").textContent = `Peak ${fmt(peak.no2)} µg/m³ at ${peak.time.slice(11, 16)} · last observed ${fmt(st.last_observed)}`;
+  const tip = $("tip");
+  $("hit").addEventListener("mousemove", (e) => {
+    const r = svg.getBoundingClientRect();
+    const px = ((e.clientX - r.left) / r.width) * W;
+    const i = Math.max(0, Math.min(23, Math.round(((px - m.l) / (W - m.l - m.r)) * 23)));
+    const h = H[i];
+    for (const [id, a] of [["cross", { x1: x(i), x2: x(i) }], ["dot", { cx: x(i), cy: y(h.no2) }]]) {
+      const el = $(id); el.setAttribute("visibility", "visible");
+      for (const k in a) el.setAttribute(k, a[k]);
+    }
+    tip.style.display = "block";
+    tip.style.left = e.clientX + 14 + "px"; tip.style.top = e.clientY - 10 + "px";
+    tip.textContent = "";
+    const b = document.createElement("b"); b.textContent = h.time.slice(11, 16);
+    tip.append(b, document.createElement("br"),
+      `Forecast ${fmt(h.no2)} µg/m³`, document.createElement("br"),
+      `80% interval ${fmt(h.low)}–${fmt(h.high)}`);
+  });
+  $("hit").addEventListener("mouseleave", () => {
+    tip.style.display = "none";
+    $("cross").setAttribute("visibility", "hidden"); $("dot").setAttribute("visibility", "hidden");
+  });
+  const tbl = $("table");
+  tbl.innerHTML = "<tr><th>Hour</th><th>Forecast</th><th>Low (P10)</th><th>High (P90)</th></tr>";
+  for (const h of H) {
+    const tr = document.createElement("tr");
+    for (const v of [h.time.slice(11, 16), fmt(h.no2), fmt(h.low), fmt(h.high)]) {
+      const td = document.createElement("td"); td.textContent = v; tr.appendChild(td);
+    }
+    tbl.appendChild(tr);
+  }
+}
+
+function niceTicks(max) {
+  const step = max > 150 ? 50 : max > 80 ? 20 : 10;
+  const out = [];
+  for (let t = 0; t <= max; t += step) out.push(t);
+  return out;
+}
+
+function monitoring(m) {
+  if (!m.days_scored) { $("monnote").textContent = "No scored forecasts yet: the first ones are scored the day after they are issued."; return; }
+  const tiles = [
+    ["MAE", `${m.recent_mae.toFixed(1)}`, "µg/m³, model"],
+    ["Persistence MAE", `${m.recent_persistence_mae.toFixed(1)}`, "µg/m³, same hour yesterday"],
+    ["Skill", `${(m.recent_skill_vs_persistence * 100).toFixed(0)}%`, "error reduction vs persistence"],
+    ["Interval coverage", `${(m.recent_coverage_80 * 100).toFixed(0)}%`, "target 80%"],
+  ];
+  for (const [k, v, n] of tiles) {
+    const d = document.createElement("div"); d.className = "tile";
+    for (const [c, t] of [["k", k], ["v", v], ["n", n]]) {
+      const e = document.createElement("div"); e.className = c; e.textContent = t; d.appendChild(e);
+    }
+    $("tiles").appendChild(d);
+  }
+  $("monnote").textContent = `${m.days_scored} forecasts scored so far.` + (m.alert ? " ⚠ Skill below threshold: retraining review triggered." : "");
+}
+load();
+</script>
+</body>
+</html>
