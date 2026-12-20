@@ -13,9 +13,9 @@ a quality gate.** Everything runs on free, public data and GitHub Actions: no se
 | | |
 |---|---|
 | **Task** | Hourly NO₂ for the 24 h of tomorrow, 23 stations, issued at 23:00 with 80 % intervals |
-| **Data** | 1.6 M hourly NO₂ readings 2019–2026 ([datos.madrid.es](https://datos.madrid.es)) + hourly weather ([Open-Meteo](https://open-meteo.com), ECMWF IFS) |
+| **Data** | 1.6 M hourly NO₂ readings 2019–2026 ([datos.madrid.es](https://datos.madrid.es)) + hourly weather ([Open-Meteo](https://open-meteo.com): ERA5 history, ECMWF IFS forecasts) |
 | **Model** | One global LightGBM (point) + two quantile LightGBMs (P10 / P90) |
-| **Holdout (all of 2026)** | **MAE 7.0 µg/m³**, 34 % lower error than the best naive baseline, R² 0.69 |
+| **Holdout (all of 2026)** | **MAE 6.7 µg/m³**, 36 % lower error than the best naive baseline, R² 0.71 |
 | **MLOps** | MLflow tracking · data validation · champion/challenger gate · CI · scheduled forecast & retrain · online monitoring · FastAPI + Docker |
 
 <p align="center"><img src="reports/example_week.png" width="850" alt="Forecast vs observed NO2 for one week at Escuelas Aguirre"></p>
@@ -36,16 +36,16 @@ during training or early stopping. Baselines use only information available at i
 
 | Model | MAE (µg/m³) | Model error vs. this |
 |---|---:|---:|
-| **LightGBM (this repo)** | **7.0** | |
-| 7-day mean of the same hour | 10.6 | −34 % |
-| Persistence (same hour today) | 10.9 | −36 % |
-| Seasonal naive (same hour last week) | 13.7 | −49 % |
+| **LightGBM (this repo)** | **6.7** | |
+| 7-day mean of the same hour | 10.6 | −36 % |
+| Persistence (same hour today) | 10.9 | −38 % |
+| Seasonal naive (same hour last week) | 13.7 | −51 % |
 
 <p align="center"><img src="reports/mae_by_horizon.png" width="700" alt="MAE by forecast horizon"></p>
 
-* The gain is largest at the morning (08–10 h) and evening (20–24 h) rush-hour peaks, which is
-  exactly where persistence fails: the model knows *tomorrow's* calendar and weather.
-* The 80 % interval covers 73 % of observations (slightly under-dispersed on extreme
+* The gain is largest at the morning rush hour (08–09 h) and from the evening peak through the
+  night (20–02 h), exactly where persistence fails: the model knows *tomorrow's* calendar and weather.
+* The 80 % interval covers 72 % of observations (slightly under-dispersed on extreme
   winter episodes, see limitations).
 * Top drivers: horizon/hour, wind speed, boundary-layer height, last week's level and
   weekend/holiday. Full tables: [`reports/`](reports).
@@ -57,7 +57,7 @@ flowchart LR
   subgraph Sources
     A[datos.madrid.es<br/>validated hourly, 2019→]
     B[Real-time API<br/>last 30 days]
-    C[Open-Meteo<br/>ECMWF IFS archive + forecast]
+    C[Open-Meteo<br/>ERA5 history + IFS forecast]
   end
   A & B --> I[ingest + validate]
   C --> I
@@ -92,14 +92,16 @@ rows, and another checks every lag against the raw series so nothing after 23:00
 year (the 2026 mean is ~35 % below 2019). A tree model trained on raw values cannot extrapolate
 below what it has seen and was biased upwards on the holdout. Learning
 `log1p(y) − log1p(mean of the last 7 days)` makes the model scale-free across stations and
-robust to that trend (holdout MAE −7 %, bias more than halved). Quantiles survive monotone transforms, so the
-interval models use the same target.
+robust to that trend (holdout MAE 7.2 → 6.7, bias +2.8 → +1.2). Quantiles survive monotone
+transforms, so the interval models use the same target.
 
-**3. Pin the weather model.** Open-Meteo's archive silently changes the underlying source over
-time ("best match"): mean wind speed over Madrid dropped from ~10.6 to ~8 km/h from 2025 on,
-purely an artefact. The model learnt "low wind ⇒ high NO₂" and over-forecast 2025–26.
-History and forecasts now both come from ECMWF IFS, so the model sees the same weather
-distribution in training and in production.
+**3. Pin the weather source.** Open-Meteo's archive defaults to a "best match" of models
+that changes over time: its mean wind speed over Madrid drops from ~10.6 to ~8 km/h at the start
+of 2025, and the operational-IFS archive shows the same step. ERA5 reanalysis does not
+(8.0–8.6 km/h every year), so the step is an artefact, not weather. Trained on it, the model
+learnt "low wind ⇒ high NO₂" and over-forecast 2025–26. History now comes from ERA5, whose
+levels match today's ECMWF IFS forecasts used in production. Holdout MAE went from 6.98 to
+6.74 µg/m³ with no change to the model.
 
 **4. A quality gate instead of "latest model wins".** A weekly retrain is only promoted if it
 beats the best naive baseline by ≥ 5 %, its 80 % interval covers 70–90 % of the holdout, and
@@ -144,7 +146,7 @@ pytest -q       # 9 tests, offline
 ```
 src/aqf/
   ingest.py     CKAN discovery, download, wide -> long parsing of Madrid's format
-  weather.py    Open-Meteo archive + forecast (pinned model, retries)
+  weather.py    Open-Meteo ERA5 archive + IFS forecast (pinned sources, retries)
   validate.py   schema, ranges, duplicates, freshness, station coverage
   features.py   vectorised day-cube features (lags, calendar, holidays, weather)
   train.py      split, LightGBM ×3, MLflow, registry, quality gate
@@ -157,8 +159,8 @@ docs/           static dashboard (GitHub Pages)
 
 ## Limitations and next steps
 
-* Training uses *observed* (analysis) weather for the target day while production uses the
-  ECMWF forecast, so live errors will be somewhat higher than the holdout; the monitoring page
+* Training uses reanalysis weather (ERA5) for the target day while production uses the
+  ECMWF IFS forecast, so live errors will be somewhat higher than the holdout; the monitoring page
   measures exactly that gap.
 * Real-time values are provisional until the city validates them.
 * Extreme winter episodes are under-predicted (peaks > 150 µg/m³ are rare in recent years);
@@ -171,4 +173,4 @@ docs/           static dashboard (GitHub Pages)
 
 Air-quality data: © Ayuntamiento de Madrid, [Portal de Datos Abiertos](https://datos.madrid.es)
 (open licence with attribution). Weather: [Open-Meteo](https://open-meteo.com) (CC BY 4.0),
-ECMWF IFS. Code under the [MIT licence](LICENSE).
+ERA5 (Copernicus) and ECMWF IFS. Code under the [MIT licence](LICENSE).

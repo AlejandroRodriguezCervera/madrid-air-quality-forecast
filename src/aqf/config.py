@@ -32,7 +32,12 @@ TIMEZONE = "Europe/Madrid"
 POLLUTANTS = {8: "NO2", 9: "PM25", 10: "PM10", 14: "O3"}
 TARGET = "NO2"
 
-WEATHER_MODEL = "ecmwf_ifs"
+# History from ERA5 (one consistent reanalysis since 1940), forecasts from ECMWF IFS.
+# The Open-Meteo archive of operational IFS / "best match" has a step change in 10 m wind at
+# the start of 2025 (~10.6 -> ~8 km/h over Madrid) that ERA5 does not show; training on it
+# biases the model. ERA5 levels match today's IFS forecasts. See README, decision 3.
+WEATHER_ARCHIVE_MODEL = "era5"
+WEATHER_FORECAST_MODEL = "ecmwf_ifs"
 WEATHER_VARS = [
     "temperature_2m",
     "relative_humidity_2m",

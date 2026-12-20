@@ -1,6 +1,6 @@
 """Hourly weather for Madrid from Open-Meteo (free, no key).
 
-* History (training): the archive API, pinned to the ECMWF IFS model (see ``WEATHER_MODEL``).
+* History (training): the archive API pinned to ERA5 (see ``config.WEATHER_ARCHIVE_MODEL``).
 * Recent days + next days (serving): the forecast API, which also returns the last few days
   so the gap left by the archive's ~5 day publication delay is covered.
 
@@ -35,16 +35,16 @@ def _request(url: str, params: dict, retries: int = 8) -> pd.DataFrame:
     raise RuntimeError("unreachable")
 
 
-def _base_params() -> dict:
+def _base_params(model: str) -> dict:
     lat, lon = config.MADRID_LATLON
     return {
         "latitude": lat,
         "longitude": lon,
         "hourly": ",".join(config.WEATHER_VARS),
         "timezone": config.TIMEZONE,
-        # Same NWP model for history and forecasts: avoids the train/serve skew that appears
-        # when the archive's default ("best match") silently switches source over time.
-        "models": config.WEATHER_MODEL,
+        # Pin the source explicitly: the archive's default ("best match") silently switches
+        # between models over time, which shows up as train/serve skew.
+        "models": model,
     }
 
 
@@ -54,7 +54,10 @@ def fetch_archive(start: date, end: date) -> pd.DataFrame:
     while cur <= end:
         stop = min(date(cur.year, 12, 31), end)
         log.info("weather archive %s..%s", cur, stop)
-        params = _base_params() | {"start_date": cur.isoformat(), "end_date": stop.isoformat()}
+        params = _base_params(config.WEATHER_ARCHIVE_MODEL) | {
+            "start_date": cur.isoformat(),
+            "end_date": stop.isoformat(),
+        }
         frames.append(_request(config.OPEN_METEO_ARCHIVE, params))
         cur = stop + timedelta(days=1)
         time.sleep(5)
@@ -63,9 +66,12 @@ def fetch_archive(start: date, end: date) -> pd.DataFrame:
 
 def fetch_forecast(past_days: int = 10, forecast_days: int = 3) -> pd.DataFrame:
     """Recent days + forecast. Falls back to coarser ECMWF output if the 9 km feed fails."""
-    params = _base_params() | {"past_days": past_days, "forecast_days": forecast_days}
+    params = _base_params(config.WEATHER_FORECAST_MODEL) | {
+        "past_days": past_days,
+        "forecast_days": forecast_days,
+    }
     last_exc: Exception | None = None
-    for model in (config.WEATHER_MODEL, "ecmwf_ifs025"):
+    for model in (config.WEATHER_FORECAST_MODEL, "ecmwf_ifs025"):
         try:
             df = _request(config.OPEN_METEO_FORECAST, params | {"models": model})
             if df[config.WEATHER_VARS].notna().any().all():
