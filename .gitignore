@@ -8,3 +8,4 @@ data/raw/
 data/processed/
 mlruns/
 mlartifacts/
+models/archive/
