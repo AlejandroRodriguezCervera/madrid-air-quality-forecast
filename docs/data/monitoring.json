@@ -1,17 +1,17 @@
 {
- "days_scored": 2,
- "recent_mae": 2.49,
- "recent_persistence_mae": 4.58,
- "recent_coverage_80": 0.663,
- "recent_skill_vs_persistence": 0.456,
+ "days_scored": 3,
+ "recent_mae": 3.44,
+ "recent_persistence_mae": 7.3,
+ "recent_coverage_80": 0.655,
+ "recent_skill_vs_persistence": 0.529,
  "alert": false,
  "daily": [
   {
    "target_date": "2026-12-19",
    "model_run_id": "0e79cd21",
    "mae": 2.25,
-   "persistence_mae": 6.49,
-   "skill_vs_persistence": 0.653,
+   "persistence_mae": 6.54,
+   "skill_vs_persistence": 0.656,
    "coverage_80": 0.71,
    "n": 528
   },
@@ -23,6 +23,15 @@
    "skill_vs_persistence": -0.015,
    "coverage_80": 0.616,
    "n": 528
+  },
+  {
+   "target_date": "2026-12-21",
+   "model_run_id": "69a13180",
+   "mae": 5.36,
+   "persistence_mae": 12.67,
+   "skill_vs_persistence": 0.577,
+   "coverage_80": 0.638,
+   "n": 453
   }
  ]
 }

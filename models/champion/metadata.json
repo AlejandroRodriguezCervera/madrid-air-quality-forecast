@@ -1,6 +1,6 @@
 {
-  "run_id": "69a13180e0224699853e14cfbf70191c",
-  "trained_at": "2026-12-20T00:29:08+00:00",
+  "run_id": "db39b69f805644ceaec87a964dff51b0",
+  "trained_at": "2026-12-21T20:47:54+00:00",
   "data_until": "2026-12-19",
   "test_start": "2026-01-01",
   "metrics": {
@@ -31,7 +31,8 @@
     "skill_vs_best_baseline": 0.3636307166804714,
     "checks": {
       "beats_best_baseline": true,
-      "interval_coverage_ok": true
+      "interval_coverage_ok": true,
+      "no_regression_vs_champion": true
     },
     "passed": true
   },

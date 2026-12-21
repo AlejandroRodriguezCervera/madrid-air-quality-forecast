@@ -88,6 +88,10 @@ def cmd_forecast(args) -> None:
     stations_csv = config.DATA_DIR / "stations.csv"
     stations = pd.read_csv(stations_csv) if stations_csv.exists() else None
     issue = pd.Timestamp(args.issue_date) if args.issue_date else None
+    if stations is not None:
+        from .dashboard import export_stations
+
+        export_stations(stations)
     fc = predict.make_forecast(meas, wx, stations, issue)
     predict.save_forecast(fc)
     log.info("forecast for %s published (%d stations)", fc["target_date"], len(fc["stations"]))

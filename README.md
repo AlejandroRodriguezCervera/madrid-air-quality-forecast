@@ -79,7 +79,22 @@ flowchart LR
 |---|---|---|
 | [`ci.yml`](.github/workflows/ci.yml) | every push / PR | ruff, pytest (offline, synthetic data), Docker build + API smoke test |
 | [`forecast.yml`](.github/workflows/forecast.yml) | daily 00:20 UTC | pulls the last 30 days + weather forecast, validates, forecasts tomorrow, scores past forecasts, commits to the dashboard |
-| [`retrain.yml`](.github/workflows/retrain.yml) | Mondays 03:00 UTC | full re-ingest, retrain, evaluate on the last 4 weeks, promote only if the gate passes, MLflow runs uploaded as artifacts |
+| [`retrain.yml`](.github/workflows/retrain.yml) | Mondays 03:00 UTC | full re-ingest, retrain, evaluate on the last 12 months, promote only if the gate passes, MLflow runs uploaded as artifacts |
+
+## Dashboard
+
+The [live dashboard](https://alejandrorodriguezcervera.github.io/madrid-air-quality-forecast/) is a
+static page (vanilla JS + SVG, Leaflet for the map) fed by JSON files that the pipeline writes to
+[`docs/data/`](docs/data):
+
+* **Forecast**: map and ranking of stations by forecast daily mean, against the WHO 24-h guideline.
+* **Station detail**: next 24 h with the 80 % interval, the last 14 days measured vs the
+  forecasts actually published, and the full hold-out back-test for that station.
+* **Model performance**: error vs baselines, by horizon and by station, feature importance,
+  the quality-gate checks of the served model and the training history.
+* **Live monitoring**: daily error of every published forecast once its day has been measured.
+* **Context**: network annual mean since 2019 against EU limits (40, and 20 from 2030) and the
+  WHO guideline (10).
 
 ## Design decisions worth reading
 

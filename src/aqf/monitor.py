@@ -73,4 +73,7 @@ def run(measurements: pd.DataFrame, alert_window: int = 14, alert_skill: float =
     site = config.SITE_DIR / "data"
     site.mkdir(parents=True, exist_ok=True)
     (site / "monitoring.json").write_text(json.dumps(summary, indent=1))
+    from .dashboard import export_recent
+
+    export_recent(measurements, FORECAST_DIR)
     return summary

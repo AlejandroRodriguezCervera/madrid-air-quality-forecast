@@ -258,6 +258,12 @@ def run(
             save_models(final, meta, champion_dir)
             shutil.rmtree(candidate_dir)
         _write_report(result, scored, by_h, by_s, imp)
+        try:
+            from .dashboard import export_model
+
+            export_model(scored, by_h, by_s, imp, asdict(result), dataset)
+        except Exception as exc:  # noqa: BLE001 - the dashboard must never fail training
+            log.warning("could not export dashboard data: %s", exc)
     return result
 
 
