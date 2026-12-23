@@ -1,9 +1,9 @@
 {
- "days_scored": 3,
- "recent_mae": 3.36,
- "recent_persistence_mae": 7.16,
- "recent_coverage_80": 0.675,
- "recent_skill_vs_persistence": 0.531,
+ "days_scored": 4,
+ "recent_mae": 4.5,
+ "recent_persistence_mae": 8.04,
+ "recent_coverage_80": 0.655,
+ "recent_skill_vs_persistence": 0.44,
  "alert": false,
  "daily": [
   {
@@ -32,6 +32,15 @@
    "skill_vs_persistence": 0.584,
    "coverage_80": 0.699,
    "n": 519
+  },
+  {
+   "target_date": "2026-12-22",
+   "model_run_id": "db39b69f",
+   "mae": 7.95,
+   "persistence_mae": 10.7,
+   "skill_vs_persistence": 0.257,
+   "coverage_80": 0.597,
+   "n": 518
   }
  ]
 }
